@@ -1,6 +1,6 @@
 # Kas12.5
 
-Aplikasi kas kelas untuk bendahara: daftar siswa, iuran mingguan (termasuk bayar rapel), pemasukan & pengeluaran, tunggakan, laporan bulanan (salin ke WA, cetak/PDF, CSV), serta cadangan data.
+Aplikasi kas kelas untuk bendahara: daftar siswa, catat uang kas per nama siswa (dengan bunyi "cring"), pengeluaran, siapa yang belum bayar bulan ini, laporan bulanan (salin ke WA, cetak/PDF, CSV), serta cadangan data.
 
 Berjalan offline di browser. Data tersimpan di perangkat masing-masing (localStorage), tanpa akun dan tanpa server.
 
