@@ -163,6 +163,8 @@ body{transition:background-color .25s,color .25s}
 .pad-pin button.x{background:none;border:0;box-shadow:none;font-size:14px;font-family:var(--fb);color:var(--muted)}
 .pad-pin button:active{transform:scale(.94);background:var(--brand-soft)}
 .grafik svg{width:100%;height:auto;display:block}
+.grafik rect,.grafik text{stroke:none}
+.grafik line{stroke-width:1}
 .grafik text{font-family:var(--fb);font-size:10.5px;fill:var(--muted)}
 .grafik .val{fill:var(--ink);font-weight:700;font-size:9.5px}
 .leg{display:flex;gap:16px;font-size:12.5px;color:var(--muted);margin-bottom:8px}
@@ -532,6 +534,20 @@ function grafik(){
   const bars=d.map((x,i)=>{const cx=i*cw+cw/2;return `<rect x="${cx-bw-1.5}" y="${y(x.i)}" width="${bw}" height="${Math.max(0,H-bot-y(x.i))}" rx="4" fill="var(--brand2)"/><rect x="${cx+1.5}" y="${y(x.o)}" width="${bw}" height="${Math.max(0,H-bot-y(x.o))}" rx="4" fill="var(--bad)" opacity=".85"/>${x.i?`<text class="val" x="${cx-bw/2-1.5}" y="${y(x.i)-4}" text-anchor="middle">${pend(x.i)}</text>`:''}${x.o?`<text class="val" x="${cx+bw/2+1.5}" y="${y(x.o)-4}" text-anchor="middle">${pend(x.o)}</text>`:''}<text x="${cx}" y="${H-6}" text-anchor="middle" ${x.b===bulanSel?'style="fill:var(--ink);font-weight:700"':''}>${blnPendek(x.b)}</text>`}).join('');
   return `<h2>Grafik 6 bulan terakhir</h2><div class="card pad grafik"><div class="leg"><span><i style="background:var(--brand2)"></i>Uang masuk</span><span><i style="background:var(--bad)"></i>Pengeluaran</span></div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Grafik uang masuk dan pengeluaran 6 bulan terakhir">${grid}${bars}</svg></div>`;
 }
+const periode=()=>{let a=bulanIni();if(S.blnSampai&&S.blnSampai>a)a=S.blnSampai;return daftarBln(mulaiBln(),a)};
+const ikon=k=>k==='ok'?'✅':k==='warn'?'⏳':'❌';
+function matriks(){const sis=siswaUrut(),bl=periode();if(!sis.length||!target())return '';
+  return `<h2>Rekap siswa semua bulan</h2><div class="card scroll"><table><thead><tr><th>Nama</th>${bl.map(b=>`<th class="r">${blnPendek(b)}</th>`).join('')}<th class="r">Utang</th></tr></thead><tbody>${sis.map(x=>{let ut=0;return `<tr><td style="white-space:nowrap">${esc(x.nama)}</td>${bl.map(b=>{const s=status(x.id,b);if(b<=bulanIni())ut+=s.sisa;return `<td class="r" title="${esc(s.teks)}">${s.k==='ok'?'<span class="in">✓</span>':s.k==='warn'?`<span class="st warn">${Math.round(s.sisa/1000)}rb</span>`:'<span class="out">–</span>'}</td>`}).join('')}<td class="r num ${ut?'out':'in'}">${ut?rp(ut):'Lunas'}</td></tr>`}).join('')}</tbody></table></div>
+<p class="sm muted">✓ lunas · angka = masih kurang (ribu) · – belum bayar. Utang dihitung sampai bulan ini.</p>`}
+function teksRekap(){const sis=siswaUrut(),bl=periode();const b0=bulanIni();
+  const rows=sis.map(x=>{const st=bl.map(b=>({b,s:status(x.id,b)}));const ut=st.filter(o=>o.b<=b0).reduce((a,o)=>a+o.s.sisa,0);
+    return `${x.no?x.no+'. ':'• '}*${x.nama}*${ut?' (utang '+rp(ut)+')':' ✅'}\n   ${st.map(o=>`${blnPendek(o.b)} ${ikon(o.s.k)}${o.s.k==='warn'?' kurang '+rp(o.s.sisa):''}`).join(' | ')}`});
+  const lunasSemua=sis.filter(x=>bl.filter(b=>b<=b0).every(b=>status(x.id,b).k==='ok')).length;
+  const totUt=sis.reduce((a,x)=>a+bl.filter(b=>b<=b0).reduce((c,b)=>c+status(x.id,b).sisa,0),0);
+  return `*Rekap Kas Siswa Kelas ${S.set.kelas}*\nPer ${tglPanjang(today())}\nKas per bulan: ${rp(target())}\nPeriode: ${namaBln(bl[0])} – ${namaBln(bl[bl.length-1])}\n\n${rows.join('\n\n')}\n\n✅ lunas · ⏳ belum lunas · ❌ belum bayar\nSiswa lunas semua: ${lunasSemua}/${sis.length}\nTotal belum masuk: ${rp(totUt)}\nSaldo kas: ${rp(saldo())}${ttd()}`}
+function kirimWA(teks){const no=(S.set.wa||'').replace(/\D/g,'').replace(/^0/,'62');const url=`https://wa.me/${no}?text=${encodeURIComponent(teks)}`;
+  modal(`<h3>Kirim ke WhatsApp</h3><p class="muted sm">${no?'Dikirim ke nomor bendahara +'+no+'.':'Nomor WA bendahara belum diisi, nanti kamu pilih kontaknya sendiri di WhatsApp. Nomor bisa diisi di Pengaturan.'}</p><textarea class="inp" readonly style="min-height:220px;font-size:13px">${esc(teks)}</textarea>
+<div class="btns" style="margin-top:12px"><button class="btn ghost" data-cp>Salin teks</button><a class="btn gold" style="text-decoration:none" href="${url}" target="_blank" rel="noopener">Buka WhatsApp</a></div>`,m=>{m.querySelector('[data-cp]').onclick=()=>salin(teks)},false)}
 function laporan(){
   const bulanAda=[...new Set(S.trx.map(t=>t.tgl.slice(0,7)).concat(today().slice(0,7)))].sort().reverse();
   const h=hitungBulan(bulanSel);const maxK=Math.max(1,...Object.values(h.kat));const sis=siswaUrut();
@@ -545,13 +561,15 @@ ${h.lain?`<tr><td>Pemasukan lain</td><td class="r num in">+${rp(h.lain)}</td></t
 ${sis.length?`<h2>Uang kas per siswa</h2><div class="card scroll"><table><thead><tr><th>No</th><th>Nama</th><th class="r">Dibayar</th><th class="r">Status</th></tr></thead><tbody>${sis.map(x=>{const s=status(x.id,bulanSel);return `<tr><td class="muted">${x.no||''}</td><td>${esc(x.nama)}</td><td class="r num">${s.bayar?rp(s.bayar):'–'}</td><td class="r num st ${s.k}">${s.k==='ok'?'✓ Lunas':s.k==='warn'?'Kurang '+rp(s.sisa):'Belum'}</td></tr>`}).join('')}</tbody></table></div>`:''}
 ${Object.keys(h.kat).length?`<h2>Pengeluaran per kategori</h2><div class="card pad">${Object.entries(h.kat).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="kat"><span class="n">${esc(k)}</span><div class="bar"><i style="width:${v/maxK*100}%"></i></div><span class="num sm">${rp(v)}</span></div>`).join('')}</div>`:''}
 ${grafik()}
-<h2>Bagikan laporan</h2><div class="btns"><button class="btn" id="lWA">Salin laporan untuk WA</button><button class="btn ghost" id="lPrint">Cetak / simpan PDF</button><button class="btn ghost" id="lCSV">Unduh Excel (CSV)</button></div>
+${matriks()}
+<h2>Bagikan laporan</h2><div class="btns"><button class="btn gold" id="lRekap">📲 Kirim rekap siswa ke WA</button><button class="btn" id="lWA">Salin laporan bulan ini</button><button class="btn ghost" id="lPrint">Cetak / simpan PDF</button><button class="btn ghost" id="lCSV">Unduh Excel (CSV)</button></div>
 <h2>Cadangan data</h2><div class="card pad"><p class="sm" style="margin-top:0;font-weight:600">${S.bak?'Cadangan terakhir: '+tglPanjang(S.bak):'Belum pernah dicadangkan'}</p><p class="sm muted">Data hanya ada di HP ini. Simpan file cadangan secara rutin, misalnya kirim ke WA sendiri, supaya aman kalau ganti HP.</p><div class="btns"><button class="btn ghost" id="bBak">Unduh cadangan</button><button class="btn ghost" id="bRes">Pulihkan dari file</button></div><input type="file" id="fRes" accept=".json,application/json" hidden></div>`;
 }
 function bLaporan(){
   $('#lapBln').onchange=e=>{bulanSel=e.target.value;render()};
   bindTambahBln();
-  $('#lWA').onclick=()=>salin(teksLaporan(bulanSel));
+  $('#lWA').onclick=()=>kirimWA(teksLaporan(bulanSel));
+  $('#lRekap').onclick=()=>{if(!siswaUrut().length){toast('Belum ada siswa');return}kirimWA(teksRekap())};
   $('#lPrint').onclick=()=>{$('#print').innerHTML=cetak(bulanSel);try{window.print()}catch(e){}};
   $('#lCSV').onclick=()=>unduh(`Kas12.5-${bulanSel}.csv`,csv(),'text/csv');
   $('#bBak').onclick=cadangkan;
@@ -600,6 +618,7 @@ function pengaturan(){
 <div class="grid2"><div><label class="f" for="pKelas">Nama kelas</label><input class="inp" id="pKelas" value="${esc(s.kelas)}"></div><div><label class="f" for="pNom">Kas per bulan (Rp)</label><input class="inp" id="pNom" type="number" inputmode="numeric" value="${s.target||''}"></div></div>
 <label class="f" for="pSek">Sekolah</label><input class="inp" id="pSek" value="${esc(s.sekolah)}" placeholder="Contoh: SMA Negeri 1">
 <div class="grid2"><div><label class="f" for="pWali">Wali kelas</label><input class="inp" id="pWali" value="${esc(s.wali)}"></div><div><label class="f" for="pBend">Bendahara</label><input class="inp" id="pBend" value="${esc(s.bendahara)}"></div></div>
+<label class="f" for="pWa">No. WhatsApp bendahara</label><input class="inp" id="pWa" type="tel" inputmode="tel" value="${esc(s.wa||'')}" placeholder="Contoh: 0812xxxxxxx">
 <label class="f" for="pTema">Tema tampilan</label><div class="seg" id="pTema">${[['auto','Ikuti HP'],['light','Terang'],['dark','Gelap']].map(([v,l])=>`<button type="button" data-tm="${v}" class="${getTema()===v?'on':''}">${l}</button>`).join('')}</div>
 <label class="f" style="display:flex;align-items:center;gap:10px;color:var(--ink)"><input type="checkbox" id="pSuara" ${s.suara===false?'':'checked'} style="width:20px;height:20px;accent-color:var(--brand)"> Bunyi "cring" saat uang masuk</label>
 <label class="f" for="pMulai">Kas mulai dicatat bulan</label><input class="inp" id="pMulai" type="month" value="${mulaiBln()}">
@@ -607,7 +626,7 @@ function pengaturan(){
 <p class="sm muted">Siswa tertulis Lunas kalau total bayarnya di bulan itu sudah mencapai kas per bulan.</p>
 <button class="btn block" data-ok>Simpan</button>
 <button class="btn red block" style="margin-top:22px" data-reset>${S.contoh?'Hapus data contoh & mulai baru':'Hapus semua data'}</button>`,m=>{
-    m.querySelector('[data-ok]').onclick=()=>{s.kelas=m.querySelector('#pKelas').value.trim()||s.kelas;s.target=Number(m.querySelector('#pNom').value)||0;{const mb=m.querySelector('#pMulai').value;if(/^\d{4}-\d{2}$/.test(mb))s.mulaiBln=mb>bulanIni()?bulanIni():mb}s.sekolah=m.querySelector('#pSek').value.trim();s.wali=m.querySelector('#pWali').value.trim();s.bendahara=m.querySelector('#pBend').value.trim();s.suara=m.querySelector('#pSuara').checked;save();m.remove();render();toast('Pengaturan disimpan')};
+    m.querySelector('[data-ok]').onclick=()=>{s.kelas=m.querySelector('#pKelas').value.trim()||s.kelas;s.target=Number(m.querySelector('#pNom').value)||0;{const mb=m.querySelector('#pMulai').value;if(/^\d{4}-\d{2}$/.test(mb))s.mulaiBln=mb>bulanIni()?bulanIni():mb}s.wa=m.querySelector('#pWa').value.trim();s.sekolah=m.querySelector('#pSek').value.trim();s.wali=m.querySelector('#pWali').value.trim();s.bendahara=m.querySelector('#pBend').value.trim();s.suara=m.querySelector('#pSuara').checked;save();m.remove();render();toast('Pengaturan disimpan')};
     m.querySelector('#pPin').onclick=()=>{m.remove();aturPin()};
     m.querySelectorAll('[data-tm]').forEach(b=>b.onclick=()=>{setTema(b.dataset.tm);m.querySelectorAll('[data-tm]').forEach(x=>x.classList.toggle('on',x===b));render()});
     m.querySelector('[data-reset]').onclick=()=>{m.remove();tanya('Hapus semua data?','Semua siswa dan catatan kas di HP ini akan hilang. Unduh cadangan dulu kalau masih perlu.','Hapus semua',()=>{S=null;try{localStorage.removeItem(KEY)}catch(e){}tab='beranda';render()})};
