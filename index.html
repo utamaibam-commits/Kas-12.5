@@ -146,6 +146,25 @@ td.r,th.r{text-align:right}
 .seg button{flex:1;border:0;background:transparent;padding:9px;border-radius:11px;font-weight:700;color:var(--brand);cursor:pointer}
 .seg button.on{background:var(--card);box-shadow:var(--shadow);color:var(--ink)}
 body{transition:background-color .25s,color .25s}
+.banner{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:18px;background:var(--warn-soft);color:var(--warn);margin-bottom:14px;font-size:13.5px;font-weight:600}
+.banner .grow{flex:1;min-width:0}
+.banner .btn{padding:9px 12px;font-size:13px;background:var(--warn);color:var(--card);flex:none}
+.tg-row{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--line);cursor:pointer}
+.tg-row:first-child{border-top:0}
+.kunci{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding-block:40px}
+.kunci h1{font-family:var(--fd);font-size:22px;margin:0}
+.dots{display:flex;gap:14px}.dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--brand);display:block}.dots i.on{background:var(--brand)}
+.dots.salah{animation:geleng .35s}
+@keyframes geleng{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+.pad-pin{display:grid;grid-template-columns:repeat(3,76px);gap:14px}
+.pad-pin button{height:76px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-family:var(--fd);font-size:26px;font-weight:600;cursor:pointer;box-shadow:var(--shadow);color:var(--ink)}
+.pad-pin button.x{background:none;border:0;box-shadow:none;font-size:14px;font-family:var(--fb);color:var(--muted)}
+.pad-pin button:active{transform:scale(.94);background:var(--brand-soft)}
+.grafik svg{width:100%;height:auto;display:block}
+.grafik text{font-family:var(--fb);font-size:10.5px;fill:var(--muted)}
+.grafik .val{fill:var(--ink);font-weight:700;font-size:9.5px}
+.leg{display:flex;gap:16px;font-size:12.5px;color:var(--muted);margin-bottom:8px}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .chip.warn{background:var(--warn-soft);color:var(--warn)}
 .pill.lunas{background:var(--ok-soft);color:var(--ok)}
 .target-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
@@ -210,6 +229,13 @@ function status(sid,b){const bayar=totSiswa(sid,b),tg=target(),sisa=Math.max(0,t
   const k=tg?(bayar>=tg?'ok':bayar>0?'warn':'bad'):(bayar>0?'ok':'bad');
   return{bayar,sisa,k,teks:k==='ok'?'Lunas':k==='warn'?'Kurang '+rp(sisa):'Belum bayar'+(tg?' · '+rp(tg):'')}}
 const bulanIni=()=>today().slice(0,7);
+const mulaiBln=()=>S.set.mulaiBln||bulanIni();
+function daftarBln(dari,sampai){const o=[];const d=parse(dari+'-01');let g=0;while(iso(d).slice(0,7)<=sampai&&g++<240){o.push(iso(d).slice(0,7));d.setMonth(d.getMonth()+1)}return o}
+const blnPendek=b=>BLN[+b.slice(5)-1].slice(0,3);
+function tunggakan(sid){if(!target())return{tot:0,bln:[]};const bl=daftarBln(mulaiBln(),bulanIni()).filter(b=>b<bulanIni()).map(b=>({b,sisa:status(sid,b).sisa})).filter(o=>o.sisa>0);return{tot:bl.reduce((a,o)=>a+o.sisa,0),bln:bl}}
+const hariSejak=s=>s?Math.floor((parse(today())-parse(s))/864e5):null;
+const hashPin=p=>{let x=5381;for(const c of 'kas125:'+p)x=((x<<5)+x+c.charCodeAt(0))>>>0;return x.toString(36)};
+let terbuka=false,sembunyiSejak=0;
 const totSiswa=(sid,bulan)=>masukSiswa(sid,bulan).reduce((a,t)=>a+t.jml,0);
 const totMasuk=b=>S.trx.filter(t=>t.jenis==='masuk'&&(!b||t.tgl.startsWith(b))).reduce((a,t)=>a+t.jml,0);
 const totKeluar=b=>S.trx.filter(t=>t.jenis==='keluar'&&(!b||t.tgl.startsWith(b))).reduce((a,t)=>a+t.jml,0);
@@ -263,9 +289,23 @@ const IC={
 const ic=(n,s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
 const TABS=[['beranda','Beranda'],['kas','Kas'],['siswa','Siswa'],['laporan','Laporan']];
 
+function layarKunci(){
+  let isi='';const app=$('#app');
+  app.innerHTML=`<div class="kunci"><div class="mark" style="width:64px;height:64px;font-size:20px;border-radius:22px">12.5</div><h1>Masukkan PIN</h1><p class="muted sm" style="margin:-10px 0 0">Kas kelas ${esc(S.set.kelas)}</p><div class="dots" id="dots">${'<i></i>'.repeat(S.set.pinLen||4)}</div>
+<div class="pad-pin">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-k="${n}">${n}</button>`).join('')}<button class="x" id="lupa">Lupa?</button><button data-k="0">0</button><button class="x" data-k="del" aria-label="Hapus">⌫</button></div></div>`;
+  const n=S.set.pinLen||4;
+  const gambar=()=>$('#dots').querySelectorAll('i').forEach((d,i)=>d.classList.toggle('on',i<isi.length));
+  const tekan=k=>{if(k==='del')isi=isi.slice(0,-1);else if(isi.length<n)isi+=k;gambar();
+    if(isi.length===n){if(hashPin(isi)===S.set.pin){terbuka=true;render()}else{const d=$('#dots');d.classList.remove('salah');void d.offsetWidth;d.classList.add('salah');if(navigator.vibrate)try{navigator.vibrate(120)}catch(e){}setTimeout(()=>{isi='';gambar()},350)}}};
+  app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>tekan(b.dataset.k));
+  document.onkeydown=e=>{if(S&&S.set.pin&&!terbuka){if(/^\d$/.test(e.key))tekan(e.key);else if(e.key==='Backspace')tekan('del')}};
+  $('#lupa').onclick=()=>tanya('Lupa PIN?','PIN tidak bisa dibuka tanpa angka yang benar. Satu-satunya cara adalah menghapus semua data di HP ini, lalu memulihkan dari file cadangan.','Hapus semua data',()=>{S=null;try{localStorage.removeItem(KEY)}catch(e){}terbuka=false;render()});
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)sembunyiSejak=Date.now();else if(S&&S.set.pin&&terbuka&&Date.now()-sembunyiSejak>60000){terbuka=false;document.querySelectorAll('.modal').forEach(m=>m.remove());render()}});
 function render(){
   const app=$('#app');
   if(!S){$('#tabs').hidden=true;app.innerHTML=welcome();bindWelcome();return}
+  if(S.set.pin&&!terbuka){$('#tabs').hidden=true;layarKunci();return}
   $('#tabs').hidden=false;
   $('#tabs .in2').innerHTML=TABS.map(([k,l])=>`<button class="tab ${tab===k?'on':''}" data-tab="${k}">${ic(k,22)}${l}</button>`).join('');
   $('#tabs').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;cari='';render();window.scrollTo(0,0)});
@@ -279,19 +319,21 @@ function render(){
 // ---- welcome
 function welcome(){return `<div class="welcome"><div class="mark">12.5</div><h1>Kas12.5</h1><p class="muted">Buku kas digital bendahara kelas. Catat uang kas dari setiap siswa, lihat saldo, dan bagikan laporan ke grup WA kelas.</p></div>
 <div class="card pad"><label class="f" for="wKelas">Nama kelas</label><input class="inp" id="wKelas" value="XII-5">
-<label class="f" for="wBend">Nama bendahara (opsional)</label><input class="inp" id="wBend" placeholder="Nama kamu">
+<label class="f" for="wBend">Nama bendahara</label><input class="inp" id="wBend" placeholder="Nama kamu">
+<div class="grid2"><div><label class="f" for="wPin">Buat PIN (4 angka)</label><input class="inp" id="wPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" style="letter-spacing:.4em"></div><div><label class="f" for="wPin2">Ulangi PIN</label><input class="inp" id="wPin2" type="password" inputmode="numeric" maxlength="4" autocomplete="off" style="letter-spacing:.4em"></div></div>
+<p class="sm muted" style="margin:8px 0 0">PIN khusus bendahara, diminta setiap aplikasi dibuka supaya catatan kas tidak diubah orang lain.</p>
 <button class="btn block" style="margin-top:16px" id="wGo">Mulai pakai</button>
 <button class="btn ghost block" style="margin-top:8px" id="wDemo">Coba dulu dengan data contoh</button></div>
 <p class="muted sm" style="text-align:center;margin-top:14px">Data tersimpan di HP ini saja, tanpa internet dan tanpa akun.</p>`}
 function bindWelcome(){
-  $('#wGo').onclick=()=>{S=baru();S.set.kelas=$('#wKelas').value.trim()||'Kelas';S.set.bendahara=$('#wBend').value.trim();save();tab='siswa';render();toast('Sekarang masukkan daftar siswa')};
+  $('#wGo').onclick=()=>{const pa=$('#wPin').value,pb=$('#wPin2').value;if(!/^\d{4}$/.test(pa)){toast('Buat PIN 4 angka dulu');$('#wPin').focus();return}if(pa!==pb){toast('PIN kedua tidak sama');$('#wPin2').focus();return}S=baru();S.set.pin=hashPin(pa);S.set.pinLen=4;terbuka=true;S.set.kelas=$('#wKelas').value.trim()||'Kelas';S.set.bendahara=$('#wBend').value.trim();save();tab='siswa';render();toast('Sekarang masukkan daftar siswa')};
   $('#wDemo').onclick=()=>{S=contoh();save();tab='beranda';render();toast('Data contoh dimuat. Hapus lewat Pengaturan')};
 }
 function contoh(){
   const s=baru();s.set.bendahara='Contoh';s.contoh=true;
   const nama=['Adinda Putri','Bagas Pratama','Citra Lestari','Dimas Saputra','Eka Wulandari','Fajar Nugroho','Gita Ramadhani','Hana Safitri','Ilham Maulana','Jihan Aulia','Kevin Hidayat','Laras Ayu'];
   s.siswa=nama.map((n,i)=>({id:'s'+i,no:i+1,nama:n}));
-  const nom=[5000,5000,10000,5000,2000,20000];let k=0;s.set.target=20000;
+  const nom=[5000,5000,10000,5000,2000,20000];let k=0;s.set.target=20000;s.set.mulaiBln=addDays(today(),-55).slice(0,7);
   for(let d=55;d>=0;d-=3)s.siswa.forEach((x,i)=>{const tg=addDays(today(),-d);if(tg.slice(0,7)===today().slice(0,7)&&i%4===2)return;if((i*5+d)%7<3)s.trx.push({id:uid(),jenis:'masuk',sid:x.id,jml:nom[(k++)%nom.length],tgl:addDays(today(),-d),ket:''})});
   [['Kebersihan','Sapu & pengki',35000,50],['Fotokopi','Fotokopi soal latihan',24000,36],['Sosial / jenguk','Jenguk teman sakit',60000,20],['Alat tulis','Spidol & penghapus',18000,6]].forEach(([kat,ket,jml,d])=>s.trx.push({id:uid(),jenis:'keluar',kat,ket,jml,tgl:addDays(today(),-d)}));
   return s;
@@ -303,7 +345,10 @@ function beranda(){
   const L=st.filter(o=>o.s.k==='ok'),K=st.filter(o=>o.s.k==='warn'),B=st.filter(o=>o.s.k==='bad');
   const pct=sis.length?Math.round(L.length/sis.length*100):0;
   const kurangTot=st.reduce((a,o)=>a+o.s.sisa,0);
+  const hb=hariSejak(S.bak),perluBak=S.trx.length>0&&(hb===null||hb>=7);
+  const TG=sis.map(x=>({x,t:tunggakan(x.id)})).filter(o=>o.t.tot>0).sort((a,b)=>b.t.tot-a.t.tot);
   return `${S.contoh?'<p class="badge" style="margin:0 0 10px">Data contoh. Hapus lewat Pengaturan sebelum dipakai</p>':''}
+${perluBak?`<div class="banner"><span style="font-size:20px">🛟</span><div class="grow">${hb===null?'Data kas belum pernah dicadangkan.':'Sudah '+hb+' hari belum mencadangkan data.'}<div style="font-weight:500;opacity:.85">Simpan cadangan supaya aman kalau HP rusak.</div></div><button class="btn" id="bBakNow">Cadangkan</button></div>`:''}
 <div class="hero"><div class="lbl">Saldo kas kelas</div><div class="big">${rp(saldo())}</div>
 <div class="row"><div class="mini up"><small>↓ Total masuk</small><div>${rp(totMasuk())}</div></div><div class="mini"><small>↑ Total keluar</small><div>${rp(totKeluar())}</div></div></div></div>
 <div class="aksi"><button class="utama" id="bMasuk"><span class="ik">${ic('plus',24)}</span>Uang masuk</button><button id="qOut"><span class="ik">${ic('minus',24)}</span>Pengeluaran</button><button data-go="siswa"><span class="ik">${ic('siswa',24)}</span>Siswa</button><button data-go="laporan"><span class="ik">${ic('laporan',24)}</span>Laporan</button></div>
@@ -314,6 +359,7 @@ ${sis.length?`<div class="stat3"><div class="s-ok"><b>${L.length}</b>Lunas</div>
 ${K.length?`<p class="sm muted" style="margin:16px 0 8px">Belum lunas, masih kurang</p><div class="chips">${K.map(o=>`<button class="chip warn" style="border:0;cursor:pointer" data-bayar="${o.x.id}">${esc(o.x.nama)} · ${rp(o.s.sisa)}</button>`).join('')}</div>`:''}
 ${B.length?`<p class="sm muted" style="margin:16px 0 8px">Belum bayar sama sekali</p><div class="chips">${B.map(o=>`<button class="chip" style="border:0;cursor:pointer" data-bayar="${o.x.id}">${esc(o.x.nama)}</button>`).join('')}</div>`:''}
 ${K.length||B.length?`<p class="sm" style="margin:14px 0 0">Total yang belum masuk: <b class="out">${rp(kurangTot)}</b></p><div class="btns" style="margin-top:12px"><button class="btn ghost" id="bIngat">Salin pengingat WA</button></div>`:'<p class="in" style="margin:14px 0 0">Semua siswa sudah lunas bulan ini 🎉</p>'}`:`<div class="empty">Belum ada siswa.<br><button class="btn" style="margin-top:10px" data-go="siswa">Tambah daftar siswa</button></div>`}</div>
+${TG.length?`<h2>Tunggakan bulan lalu</h2><div class="card list"><div class="item"><div class="grow"><div class="t">Total tunggakan</div><div class="sm muted">${TG.length} siswa masih punya utang kas</div></div><b class="out num">${rp(TG.reduce((a,o)=>a+o.t.tot,0))}</b></div>${TG.map(o=>`<div class="tg-row" data-tg="${o.x.id}" data-b="${o.t.bln[0].b}"><div class="no">${o.x.no||'–'}</div><div class="grow" style="min-width:0"><div class="t" style="font-weight:700">${esc(o.x.nama)}</div><div class="sm muted">Nunggak ${o.t.bln.length} bulan: ${o.t.bln.map(z=>blnPendek(z.b)).join(', ')}</div></div><span class="chip">${rp(o.t.tot)}</span></div>`).join('')}</div>`:''}
 <h2>Catatan terakhir</h2><div class="card list">${urutTrx().slice(0,6).map(baris).join('')||'<div class="empty">Belum ada catatan</div>'}</div>`;
 }
 function bBeranda(){
@@ -322,6 +368,8 @@ function bBeranda(){
   document.querySelectorAll('[data-bayar]').forEach(b=>b.onclick=()=>formMasuk(b.dataset.bayar));
   const i=$('#bIngat');if(i)i.onclick=()=>salin(teksPengingat());
   $('#ubahT').onclick=ubahTarget;
+  const bk=$('#bBakNow');if(bk)bk.onclick=cadangkan;
+  document.querySelectorAll('[data-tg]').forEach(e=>e.onclick=()=>formMasuk(e.dataset.tg,null,e.dataset.b));
   bindTrx();
 }
 function ubahTarget(){modal(`<h3>Kas per bulan</h3><p class="muted sm">Jumlah yang harus dibayar setiap siswa tiap bulan. Kalau sudah mencapai jumlah ini, siswa tertulis Lunas.</p>
@@ -343,7 +391,7 @@ function kas(){
 <div class="grid2" style="margin-top:12px"><div class="card pad"><div class="sm muted">Masuk</div><div class="in num">${rp(mIn)}</div></div><div class="card pad"><div class="sm muted">Keluar</div><div class="out num">${rp(mOut)}</div></div></div>
 ${sis.length?`<h2>Kas siswa · ${namaBln(b)} <span class="muted sm" style="font-family:var(--fb);font-weight:500">${target()?rp(target())+'/siswa':''}</span></h2>
 <div class="cari">${ic('cari',18)}<input class="inp" id="cari" placeholder="Cari nama atau no. absen" value="${esc(cari)}" autocomplete="off"></div>
-<div class="card list" style="margin-top:10px">${tampil.map(x=>{const s=status(x.id,b);return `<div class="item"><div class="no">${x.no||'–'}</div><div class="grow" data-det="${x.id}" style="cursor:pointer"><div class="t">${esc(x.nama)}</div><div class="sm st ${s.k}">${s.k==='ok'?'✓ Lunas · '+rp(s.bayar):s.k==='warn'?'Sudah '+rp(s.bayar)+' · kurang '+rp(s.sisa):'Belum bayar'+(target()?' · '+rp(target()):'')}</div></div><button class="pill ${s.k==='ok'?'lunas':'on'}" data-bayar="${x.id}" aria-label="Catat uang kas ${esc(x.nama)}">${s.k==='ok'?'✓ Lunas':'+ Bayar'}</button></div>`}).join('')||'<div class="empty">Nama tidak ditemukan</div>'}</div>`:'<div class="card empty" style="margin-top:14px">Tambahkan siswa dulu di tab Siswa.</div>'}
+<div class="card list" style="margin-top:10px">${tampil.map(x=>{const s=status(x.id,b);return `<div class="item"><div class="no">${x.no||'–'}</div><div class="grow" data-det="${x.id}" style="cursor:pointer"><div class="t">${esc(x.nama)}</div>${(()=>{const t=tunggakan(x.id);return t.tot?`<div class="sm out" style="font-weight:600">⚠ Nunggak ${rp(t.tot)} (${t.bln.map(z=>blnPendek(z.b)).join(', ')})</div>`:''})()}<div class="sm st ${s.k}">${s.k==='ok'?'✓ Lunas · '+rp(s.bayar):s.k==='warn'?'Sudah '+rp(s.bayar)+' · kurang '+rp(s.sisa):'Belum bayar'+(target()?' · '+rp(target()):'')}</div></div><button class="pill ${s.k==='ok'?'lunas':'on'}" data-bayar="${x.id}" aria-label="Catat uang kas ${esc(x.nama)}">${s.k==='ok'?'✓ Lunas':'+ Bayar'}</button></div>`}).join('')||'<div class="empty">Nama tidak ditemukan</div>'}</div>`:'<div class="card empty" style="margin-top:14px">Tambahkan siswa dulu di tab Siswa.</div>'}
 <h2>Riwayat ${namaBln(b)}</h2><div class="card list">${urutTrx().filter(t=>t.tgl.startsWith(b)).map(baris).join('')||'<div class="empty">Belum ada catatan di bulan ini</div>'}</div>
 <p class="muted sm">Ketuk catatan untuk mengubah atau menghapus. Ketuk nama siswa untuk melihat riwayat bayarnya.</p>`;
 }
@@ -408,10 +456,12 @@ function formKeluar(id){
   });
 }
 function detail(sid){
-  const x=S.siswa.find(s=>s.id===sid);const a=masukSiswa(sid).sort((p,q)=>q.tgl.localeCompare(p.tgl));
-  modal(`<h3>${esc(x.nama)}</h3><p class="muted sm" style="margin:0">Total uang kas: <b class="in">${rp(totSiswa(sid))}</b> · ${a.length}x bayar</p>
-<div class="card list" style="margin-top:12px;box-shadow:none">${a.map(t=>`<div class="item"><div class="grow"><div class="t">${tglPanjang(t.tgl)}</div>${t.ket?`<div class="sm muted">${esc(t.ket)}</div>`:''}</div><div class="in num">+${rp(t.jml)}</div></div>`).join('')||'<div class="empty">Belum pernah bayar</div>'}</div>
-<div class="btns" style="margin-top:14px"><button class="btn ghost" data-x>Tutup</button><button class="btn" data-pay>+ Bayar</button></div>`,m=>{m.querySelector('[data-x]').onclick=()=>m.remove();m.querySelector('[data-pay]').onclick=()=>{m.remove();formMasuk(sid)}},false);
+  const x=S.siswa.find(s=>s.id===sid);const a=masukSiswa(sid).sort((p,q)=>q.tgl.localeCompare(p.tgl));const tg=tunggakan(sid);
+  const bl=daftarBln(mulaiBln(),bulanIni()).reverse();
+  modal(`<h3>${esc(x.nama)}</h3><p class="muted sm" style="margin:0">Total uang kas: <b class="in">${rp(totSiswa(sid))}</b>${tg.tot?` · Tunggakan: <b class="out">${rp(tg.tot)}</b>`:''}</p>
+${target()?`<h2 style="margin-top:16px">Status per bulan</h2><div class="card list" style="box-shadow:none">${bl.map(b=>{const s=status(sid,b);return `<div class="item"><div class="grow"><div class="t">${namaBln(b)}</div><div class="sm muted">Dibayar ${rp(s.bayar)}</div></div><span class="chip ${s.k==='ok'?'ok':s.k==='warn'?'warn':''}">${s.k==='ok'?'✓ Lunas':s.k==='warn'?'Kurang '+rp(s.sisa):'Belum'}</span></div>`}).join('')}</div>`:''}
+<h2>Riwayat bayar</h2><div class="card list" style="box-shadow:none">${a.map(t=>`<div class="item"><div class="grow"><div class="t">${tglPanjang(t.tgl)}</div><div class="sm muted">Kas ${namaBln(blnTrx(t))}${t.ket?' · '+esc(t.ket):''}</div></div><div class="in num">+${rp(t.jml)}</div></div>`).join('')||'<div class="empty">Belum pernah bayar</div>'}</div>
+<div class="btns" style="margin-top:14px"><button class="btn ghost" data-x>Tutup</button><button class="btn" data-pay>+ Bayar</button></div>`,m=>{m.querySelector('[data-x]').onclick=()=>m.remove();m.querySelector('[data-pay]').onclick=()=>{m.remove();formMasuk(sid,null,tg.bln.length?tg.bln[0].b:bulanIni())}},false);
 }
 
 // ---- SISWA
@@ -446,6 +496,16 @@ function hitungBulan(b){
   const kel=a.filter(t=>t.jenis==='keluar');const out=kel.reduce((s,t)=>s+t.jml,0);const kat={};kel.forEach(t=>kat[t.kat]=(kat[t.kat]||0)+t.jml);
   return{awal,kas,lain,out,akhir:awal+kas+lain-out,kat,kel};
 }
+function grafik(){
+  const bl=daftarBln(addDays(bulanIni()+'-01',-160).slice(0,7),bulanIni()).slice(-6);
+  const d=bl.map(b=>({b,i:totMasuk(b),o:totKeluar(b)}));const mx=Math.max(1,...d.map(x=>Math.max(x.i,x.o)));
+  if(!d.some(x=>x.i||x.o))return '';
+  const W=340,H=170,top=18,bot=24,cw=W/d.length,bw=Math.min(18,cw/3.2);
+  const y=v=>top+(H-top-bot)*(1-v/mx),pend=v=>v>=1e6?(v/1e6).toFixed(1).replace('.0','')+'jt':v>=1e3?Math.round(v/1e3)+'rb':v||'';
+  const grid=[0,.5,1].map(f=>`<line x1="0" x2="${W}" y1="${y(mx*f)}" y2="${y(mx*f)}" stroke="var(--line)" stroke-dasharray="${f?'3 4':''}"/>`).join('');
+  const bars=d.map((x,i)=>{const cx=i*cw+cw/2;return `<rect x="${cx-bw-1.5}" y="${y(x.i)}" width="${bw}" height="${Math.max(0,H-bot-y(x.i))}" rx="4" fill="var(--brand2)"/><rect x="${cx+1.5}" y="${y(x.o)}" width="${bw}" height="${Math.max(0,H-bot-y(x.o))}" rx="4" fill="var(--bad)" opacity=".85"/>${x.i?`<text class="val" x="${cx-bw/2-1.5}" y="${y(x.i)-4}" text-anchor="middle">${pend(x.i)}</text>`:''}${x.o?`<text class="val" x="${cx+bw/2+1.5}" y="${y(x.o)-4}" text-anchor="middle">${pend(x.o)}</text>`:''}<text x="${cx}" y="${H-6}" text-anchor="middle" ${x.b===bulanSel?'style="fill:var(--ink);font-weight:700"':''}>${blnPendek(x.b)}</text>`}).join('');
+  return `<h2>Grafik 6 bulan terakhir</h2><div class="card pad grafik"><div class="leg"><span><i style="background:var(--brand2)"></i>Uang masuk</span><span><i style="background:var(--bad)"></i>Pengeluaran</span></div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Grafik uang masuk dan pengeluaran 6 bulan terakhir">${grid}${bars}</svg></div>`;
+}
 function laporan(){
   const bulanAda=[...new Set(S.trx.map(t=>t.tgl.slice(0,7)).concat(today().slice(0,7)))].sort().reverse();
   const h=hitungBulan(bulanSel);const maxK=Math.max(1,...Object.values(h.kat));const sis=siswaUrut();
@@ -458,23 +518,26 @@ ${h.lain?`<tr><td>Pemasukan lain</td><td class="r num in">+${rp(h.lain)}</td></t
 <tr><td><b>Saldo akhir</b></td><td class="r num"><b>${rp(h.akhir)}</b></td></tr></tbody></table></div></div>
 ${sis.length?`<h2>Uang kas per siswa</h2><div class="card scroll"><table><thead><tr><th>No</th><th>Nama</th><th class="r">Dibayar</th><th class="r">Status</th></tr></thead><tbody>${sis.map(x=>{const s=status(x.id,bulanSel);return `<tr><td class="muted">${x.no||''}</td><td>${esc(x.nama)}</td><td class="r num">${s.bayar?rp(s.bayar):'–'}</td><td class="r num st ${s.k}">${s.k==='ok'?'✓ Lunas':s.k==='warn'?'Kurang '+rp(s.sisa):'Belum'}</td></tr>`}).join('')}</tbody></table></div>`:''}
 ${Object.keys(h.kat).length?`<h2>Pengeluaran per kategori</h2><div class="card pad">${Object.entries(h.kat).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="kat"><span class="n">${esc(k)}</span><div class="bar"><i style="width:${v/maxK*100}%"></i></div><span class="num sm">${rp(v)}</span></div>`).join('')}</div>`:''}
+${grafik()}
 <h2>Bagikan laporan</h2><div class="btns"><button class="btn" id="lWA">Salin laporan untuk WA</button><button class="btn ghost" id="lPrint">Cetak / simpan PDF</button><button class="btn ghost" id="lCSV">Unduh Excel (CSV)</button></div>
-<h2>Cadangan data</h2><div class="card pad"><p class="sm muted" style="margin-top:0">Data hanya ada di HP ini. Simpan file cadangan secara rutin, misalnya kirim ke WA sendiri, supaya aman kalau ganti HP.</p><div class="btns"><button class="btn ghost" id="bBak">Unduh cadangan</button><button class="btn ghost" id="bRes">Pulihkan dari file</button></div><input type="file" id="fRes" accept=".json,application/json" hidden></div>`;
+<h2>Cadangan data</h2><div class="card pad"><p class="sm" style="margin-top:0;font-weight:600">${S.bak?'Cadangan terakhir: '+tglPanjang(S.bak):'Belum pernah dicadangkan'}</p><p class="sm muted">Data hanya ada di HP ini. Simpan file cadangan secara rutin, misalnya kirim ke WA sendiri, supaya aman kalau ganti HP.</p><div class="btns"><button class="btn ghost" id="bBak">Unduh cadangan</button><button class="btn ghost" id="bRes">Pulihkan dari file</button></div><input type="file" id="fRes" accept=".json,application/json" hidden></div>`;
 }
 function bLaporan(){
   $('#lapBln').onchange=e=>{bulanSel=e.target.value;render()};
   $('#lWA').onclick=()=>salin(teksLaporan(bulanSel));
   $('#lPrint').onclick=()=>{$('#print').innerHTML=cetak(bulanSel);try{window.print()}catch(e){}};
   $('#lCSV').onclick=()=>unduh(`Kas12.5-${bulanSel}.csv`,csv(),'text/csv');
-  $('#bBak').onclick=()=>unduh(`Cadangan-Kas12.5-${today()}.json`,JSON.stringify(S),'application/json');
+  $('#bBak').onclick=cadangkan;
   $('#bRes').onclick=()=>$('#fRes').click();
   $('#fRes').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.set||!Array.isArray(d.siswa)||!Array.isArray(d.trx))throw 0;tanya('Pulihkan data?','Data di HP ini akan diganti dengan isi file cadangan.','Pulihkan',()=>{S=d;save();render();toast('Data dipulihkan')})}catch(x){toast('File ini bukan cadangan Kas12.5')}};r.readAsText(f)};
 }
 
+function cadangkan(){S.bak=today();save();unduh(`Cadangan-Kas12.5-${today()}.json`,JSON.stringify(S),'application/json');if(tab==='beranda')render()}
+
 // ---- teks WA, cetak, CSV
 const ttd=()=>S.set.bendahara?'\n\n— '+S.set.bendahara+' (bendahara)':'';
 function teksPengingat(){const b=bulanIni();const r=siswaUrut().map(x=>({x,s:status(x.id,b)})).filter(o=>o.s.k!=='ok');
-  return `*Pengingat Uang Kas Kelas ${S.set.kelas}*\n${namaBln(b)}${target()?'\nKas per bulan: '+rp(target()):''}\n\nYang belum lunas:\n${r.map((o,i)=>`${i+1}. ${o.x.nama}: ${o.s.k==='warn'?'kurang '+rp(o.s.sisa):'belum bayar'+(target()?' ('+rp(target())+')':'')}`).join('\n')||'- (semua sudah lunas)'}\n\nTerima kasih 🙏${ttd()}`}
+  return `*Pengingat Uang Kas Kelas ${S.set.kelas}*\n${namaBln(b)}${target()?'\nKas per bulan: '+rp(target()):''}\n\nYang belum lunas:\n${r.map((o,i)=>`${i+1}. ${o.x.nama}: ${o.s.k==='warn'?'kurang '+rp(o.s.sisa):'belum bayar'+(target()?' ('+rp(target())+')':'')}`).join('\n')||'- (semua sudah lunas)'}${(()=>{const t=siswaUrut().map(x=>({x,t:tunggakan(x.id)})).filter(o=>o.t.tot);return t.length?'\n\nTunggakan bulan lalu:\n'+t.map((o,i)=>`${i+1}. ${o.x.nama}: ${rp(o.t.tot)} (${o.t.bln.map(z=>blnPendek(z.b)).join(', ')})`).join('\n'):''})()}\n\nTerima kasih 🙏${ttd()}`}
 function teksLaporan(b){const h=hitungBulan(b);const sis=siswaUrut();
   return `*Laporan Uang Kas Kelas ${S.set.kelas}*\n${namaBln(b)}${target()?'\nKas per bulan: '+rp(target()):''}\n\nSaldo awal: ${rp(h.awal)}\nUang kas siswa: +${rp(h.kas)}${h.lain?'\nPemasukan lain: +'+rp(h.lain):''}\nPengeluaran: −${rp(h.out)}\n*Saldo akhir: ${rp(h.akhir)}*\n\nStatus kas siswa:\n${sis.map(x=>{const s=status(x.id,b);return `${x.no?x.no+'. ':'• '}${x.nama}: ${s.k==='ok'?'✅ Lunas':s.k==='warn'?'⏳ kurang '+rp(s.sisa):'❌ belum bayar'}`}).join('\n')}${h.kel.length?'\n\nRincian pengeluaran:\n'+h.kel.sort((a,c)=>a.tgl.localeCompare(c.tgl)).map(t=>`• ${tglPendek(t.tgl)} ${t.ket||t.kat}: ${rp(t.jml)}`).join('\n'):''}\n\nSaldo kas saat ini: *${rp(saldo())}*${ttd()}`}
 function cetak(b){const h=hitungBulan(b),sis=siswaUrut();
@@ -489,6 +552,19 @@ function csv(){const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const r=[['Ta
   siswaUrut().forEach(x=>r.push([x.no||'',x.nama,totSiswa(x.id),masukSiswa(x.id).length]));
   return '﻿'+r.map(a=>a.map(q).join(';')).join('\n')}
 
+function aturPin(){
+  const ada=!!S.set.pin;
+  modal(`<h3>${ada?'Ubah PIN':'Pasang PIN'}</h3><p class="muted sm">PIN 4 angka diminta setiap aplikasi dibuka, dan setelah ditinggal lebih dari 1 menit. Jangan lupa PIN-nya ya.</p>
+<label class="f" for="pin1">PIN baru (4 angka)</label><input class="inp" id="pin1" type="password" inputmode="numeric" maxlength="4" autocomplete="off" style="letter-spacing:.5em;font-size:20px">
+<label class="f" for="pin2">Ulangi PIN</label><input class="inp" id="pin2" type="password" inputmode="numeric" maxlength="4" autocomplete="off" style="letter-spacing:.5em;font-size:20px">
+<button class="btn block" style="margin-top:16px" data-ok>Simpan PIN</button>${ada?'<button class="btn red block" style="margin-top:8px" data-hapus>Hapus PIN</button>':''}`,m=>{
+    m.querySelector('[data-ok]').onclick=()=>{const a=m.querySelector('#pin1').value,b=m.querySelector('#pin2').value;
+      if(!/^\d{4}$/.test(a)){toast('PIN harus 4 angka');return}if(a!==b){toast('PIN kedua tidak sama');return}
+      S.set.pin=hashPin(a);S.set.pinLen=4;terbuka=true;save();m.remove();render();toast('PIN terpasang 🔒')};
+    const hp=m.querySelector('[data-hapus]');if(hp)hp.onclick=()=>{delete S.set.pin;save();m.remove();render();toast('PIN dihapus')};
+  });
+}
+
 // ---- pengaturan
 function pengaturan(){
   const s=S.set;
@@ -498,16 +574,21 @@ function pengaturan(){
 <div class="grid2"><div><label class="f" for="pWali">Wali kelas</label><input class="inp" id="pWali" value="${esc(s.wali)}"></div><div><label class="f" for="pBend">Bendahara</label><input class="inp" id="pBend" value="${esc(s.bendahara)}"></div></div>
 <label class="f" for="pTema">Tema tampilan</label><div class="seg" id="pTema">${[['auto','Ikuti HP'],['light','Terang'],['dark','Gelap']].map(([v,l])=>`<button type="button" data-tm="${v}" class="${getTema()===v?'on':''}">${l}</button>`).join('')}</div>
 <label class="f" style="display:flex;align-items:center;gap:10px;color:var(--ink)"><input type="checkbox" id="pSuara" ${s.suara===false?'':'checked'} style="width:20px;height:20px;accent-color:var(--brand)"> Bunyi "cring" saat uang masuk</label>
+<label class="f" for="pMulai">Kas mulai dicatat bulan</label><input class="inp" id="pMulai" type="month" value="${mulaiBln()}">
+<label class="f">Kunci PIN</label><button type="button" class="btn ghost block" id="pPin">${s.pin?'🔒 Ubah atau hapus PIN':'🔓 Pasang PIN (biar tidak bisa dibuka orang lain)'}</button>
 <p class="sm muted">Siswa tertulis Lunas kalau total bayarnya di bulan itu sudah mencapai kas per bulan.</p>
 <button class="btn block" data-ok>Simpan</button>
 <button class="btn red block" style="margin-top:22px" data-reset>${S.contoh?'Hapus data contoh & mulai baru':'Hapus semua data'}</button>`,m=>{
-    m.querySelector('[data-ok]').onclick=()=>{s.kelas=m.querySelector('#pKelas').value.trim()||s.kelas;s.target=Number(m.querySelector('#pNom').value)||0;s.sekolah=m.querySelector('#pSek').value.trim();s.wali=m.querySelector('#pWali').value.trim();s.bendahara=m.querySelector('#pBend').value.trim();s.suara=m.querySelector('#pSuara').checked;save();m.remove();render();toast('Pengaturan disimpan')};
+    m.querySelector('[data-ok]').onclick=()=>{s.kelas=m.querySelector('#pKelas').value.trim()||s.kelas;s.target=Number(m.querySelector('#pNom').value)||0;{const mb=m.querySelector('#pMulai').value;if(/^\d{4}-\d{2}$/.test(mb))s.mulaiBln=mb>bulanIni()?bulanIni():mb}s.sekolah=m.querySelector('#pSek').value.trim();s.wali=m.querySelector('#pWali').value.trim();s.bendahara=m.querySelector('#pBend').value.trim();s.suara=m.querySelector('#pSuara').checked;save();m.remove();render();toast('Pengaturan disimpan')};
+    m.querySelector('#pPin').onclick=()=>{m.remove();aturPin()};
     m.querySelectorAll('[data-tm]').forEach(b=>b.onclick=()=>{setTema(b.dataset.tm);m.querySelectorAll('[data-tm]').forEach(x=>x.classList.toggle('on',x===b));render()});
     m.querySelector('[data-reset]').onclick=()=>{m.remove();tanya('Hapus semua data?','Semua siswa dan catatan kas di HP ini akan hilang. Unduh cadangan dulu kalau masih perlu.','Hapus semua',()=>{S=null;try{localStorage.removeItem(KEY)}catch(e){}tab='beranda';render()})};
   },false);
 }
 
-terapTema();S=load();if(S&&S.set.target==null){S.set.target=20000;delete S.set.nominal}render();
+terapTema();S=load();if(S&&S.set.target==null){S.set.target=20000;delete S.set.nominal}
+if(S&&!S.set.mulaiBln){const m=S.trx.filter(t=>t.jenis==='masuk'&&t.sid).map(blnTrx).sort()[0];S.set.mulaiBln=m&&m<bulanIni()?m:bulanIni();save()}
+render();
 })();
 </script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
