@@ -233,6 +233,9 @@ function status(sid,b){const bayar=totSiswa(sid,b),tg=target(),sisa=Math.max(0,t
 const bulanIni=()=>today().slice(0,7);
 const mulaiBln=()=>S.set.mulaiBln||bulanIni();
 function daftarBln(dari,sampai){const o=[];const d=parse(dari+'-01');let g=0;while(iso(d).slice(0,7)<=sampai&&g++<240){o.push(iso(d).slice(0,7));d.setMonth(d.getMonth()+1)}return o}
+function alokasi(sid,mulai,j){if(!target()||!sid)return[{bln:mulai,jml:j}];const out=[];let u=j;const d=parse(mulai+'-01');
+  for(let g=0;g<36&&u>0;g++){const b=iso(d).slice(0,7),s=status(sid,b).sisa;if(s>0){const a=Math.min(s,u);out.push({bln:b,jml:a});u-=a}d.setMonth(d.getMonth()+1)}
+  if(u>0){if(out.length)out[out.length-1].jml+=u;else out.push({bln:mulai,jml:u})}return out}
 function semuaBln(){const ada=S.trx.map(blnTrx).concat(S.trx.map(t=>t.tgl.slice(0,7)));const awal=[mulaiBln(),...ada].sort()[0];
   let akhir=bulanIni();if(S.blnSampai&&S.blnSampai>akhir)akhir=S.blnSampai;const mx=ada.sort().slice(-1)[0];if(mx&&mx>akhir)akhir=mx;return daftarBln(awal,akhir)}
 function tambahBln(){const l=semuaBln();const d=parse(l[l.length-1]+'-01');d.setMonth(d.getMonth()+1);S.blnSampai=iso(d).slice(0,7);save();return S.blnSampai}
@@ -427,6 +430,7 @@ function formMasuk(sid,id,bln){
 <div class="grid2"><div><label class="f" for="mBln">Untuk kas bulan</label><select class="inp" id="mBln">${opsB.map(x=>`<option value="${x}" ${x===tb?'selected':''}>${namaBln(x)}</option>`).join('')}</select></div><div><label class="f" for="mTgl">Tanggal bayar</label><input class="inp" id="mTgl" type="date" value="${t.tgl}"><div class="sm muted" id="mTglTx" style="margin-top:4px">${tglHari(t.tgl)}</div></div></div>
 <div class="sisa" id="mSisa" hidden></div>
 <label class="f" for="mJml">Jumlah dibayar (Rp)</label><input class="inp" id="mJml" type="number" inputmode="numeric" value="${t.jml}" ${sid&&!id?'data-fokus':''}>
+<div class="sisa" id="mAlok" hidden style="margin-top:8px;display:block"></div>
 <div class="chips" style="margin-top:8px" id="mChips"></div>
 <label class="f" for="mKet">Catatan (opsional)</label><input class="inp" id="mKet" value="${esc(t.ket)}" placeholder="Misal: dicicil">
 <div class="btns" style="margin-top:16px">${id?'<button class="btn red" data-del>Hapus</button>':''}<button class="btn" data-ok>Simpan</button></div>${id?'':'<button class="btn ghost block" style="margin-top:8px" data-lagi>Simpan & catat siswa lain</button>'}`,m=>{
@@ -435,10 +439,15 @@ function formMasuk(sid,id,bln){
       let cepat=CEPAT.slice();
       if(s&&s!=='-'&&target()){let st=status(s,bl);if(id&&t.sid===s&&blnTrx(t)===bl){st=status(s,bl);st.sisa=Math.max(0,target()-(st.bayar-t.jml))}
         box.hidden=false;box.innerHTML=st.sisa?`<span>Sisa kas ${BLN[+bl.slice(5)-1]}: <b class="out">${rp(st.sisa)}</b></span><button class="chip warn" style="border:0;cursor:pointer" data-n="${st.sisa}">Lunasi</button>`:`<span class="in">✓ Sudah lunas bulan ini</span>`;
-        if(st.sisa&&!cepat.includes(st.sisa))cepat=[st.sisa,...cepat];}
+        if(st.sisa&&!cepat.includes(st.sisa))cepat=[st.sisa,...cepat];if(!id&&!cepat.includes(target()*2))cepat.push(target()*2,target()*3);}
       else box.hidden=true;
       q('#mChips').innerHTML=cepat.map(n=>`<button class="chip ok" style="border:0;cursor:pointer" data-n="${n}">${rp(n)}</button>`).join('');
-      m.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{q('#mJml').value=b.dataset.n});};
+      m.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{q('#mJml').value=b.dataset.n;alok()});alok()};
+    const alok=()=>{const s=q('#mSis').value,j=Number(q('#mJml').value),box=q('#mAlok');
+      if(id||!s||s==='-'||!target()||!(j>0)){box.hidden=true;return}
+      const a=alokasi(s,q('#mBln').value,j);box.hidden=false;
+      box.innerHTML='<div class="sm muted" style="margin-bottom:6px">Uang ini dipakai untuk:</div><div class="chips">'+a.map(x=>{const st=status(s,x.bln);const lunas=st.bayar+x.jml>=target();return `<span class="chip ${lunas?'ok':'warn'}">${namaBln(x.bln)}: ${rp(x.jml)} ${lunas?'✓ lunas':'· kurang '+rp(target()-st.bayar-x.jml)}</span>`}).join('')+'</div>'};
+    q('#mJml').oninput=alok;
     info();
     q('#mSis').onchange=()=>{info();const s=q('#mSis').value;if(!id&&s&&s!=='-')q('#mJml').value=status(s,q('#mBln').value).sisa||target()||''};
     q('#mBln').onchange=info;
@@ -446,13 +455,17 @@ function formMasuk(sid,id,bln){
     const simpan=lagi=>{const s=q('#mSis').value,j=Number(q('#mJml').value);
       if(!s){toast('Pilih nama siswa dulu');return}if(!(j>0)){toast('Isi jumlah uangnya dulu');return}
       const d={jenis:'masuk',sid:s==='-'?'':s,jml:j,tgl:q('#mTgl').value||today(),bln:q('#mBln').value,ket:q('#mKet').value.trim(),kat:s==='-'?'Pemasukan lain':'Uang kas'};
-      if(id)Object.assign(t,d);else S.trx.push({id:uid(),dibuat:Date.now(),...d});
+      let bagian=[{bln:d.bln,jml:j}];
+      if(id)Object.assign(t,d);else{bagian=alokasi(d.sid,d.bln,j);const grp=bagian.length>1?uid():undefined;const now=Date.now();
+        bagian.forEach((x,i)=>S.trx.push({id:uid(),dibuat:now+i,...d,bln:x.bln,jml:x.jml,...(grp?{grp}:{})}));
+        const akhir=bagian[bagian.length-1].bln;if(akhir>(S.blnSampai||bulanIni()))S.blnSampai=akhir}
       save();m.remove();render();
-      if(id)toast('Perubahan disimpan');else{rayakan(j,d.sid?namaSiswa(d.sid):'Pemasukan lain');if(d.sid){const st=status(d.sid,d.bln);setTimeout(()=>toast(st.k==='ok'?namaSiswa(d.sid)+' lunas bulan ini ✓':namaSiswa(d.sid)+' masih kurang '+rp(st.sisa)),1300)}}
+      if(id)toast('Perubahan disimpan');else{rayakan(j,d.sid?namaSiswa(d.sid):'Pemasukan lain');if(d.sid&&target()){const L=bagian.filter(x=>status(d.sid,x.bln).k==='ok').map(x=>BLN[+x.bln.slice(5)-1]);const last=bagian[bagian.length-1],st=status(d.sid,last.bln);
+        setTimeout(()=>toast((L.length?namaSiswa(d.sid)+' lunas '+L.join(' & '):'')+(st.k!=='ok'?(L.length?', ':namaSiswa(d.sid)+' ')+BLN[+last.bln.slice(5)-1]+' kurang '+rp(st.sisa):' ✓')),1300)}}
       if(lagi)setTimeout(()=>formMasuk(null,null,d.bln),350)};
     m.querySelector('[data-ok]').onclick=()=>simpan(false);
     const l=m.querySelector('[data-lagi]');if(l)l.onclick=()=>simpan(true);
-    const del=m.querySelector('[data-del]');if(del)del.onclick=()=>{m.remove();tanya('Hapus catatan ini?',`${judulTrx(t)} · ${rp(t.jml)}`,'Hapus',()=>{S.trx=S.trx.filter(x=>x.id!==id);save();render();toast('Dihapus')})};
+    const del=m.querySelector('[data-del]');if(del)del.onclick=()=>{m.remove();const sat=t.grp?S.trx.filter(x=>x.grp===t.grp):[t];tanya('Hapus catatan ini?',sat.length>1?`Pembayaran ${judulTrx(t)} ${rp(sat.reduce((a,x)=>a+x.jml,0))} dibagi ke ${sat.length} bulan (${sat.map(x=>blnPendek(blnTrx(x))).join(', ')}). Semuanya akan dihapus.`:`${judulTrx(t)} · ${rp(t.jml)}`,'Hapus',()=>{S.trx=S.trx.filter(x=>t.grp?x.grp!==t.grp:x.id!==id);save();render();toast('Dihapus')})};
   });
 }
 function formKeluar(id){
