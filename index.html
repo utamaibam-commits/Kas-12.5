@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="id"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Kas12.5">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}[hidden]{display:none!important}</style>
@@ -32,6 +32,10 @@
   --hero1:#04261a; --hero2:#0a5a38; --nav:#0f2018; --nav-ink:#8fa99b; color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation}
+body{overscroll-behavior-y:none}
+input,select,textarea{font-size:16px!important}
+button{touch-action:manipulation}
 .mark svg rect,.mark svg ellipse,.mark svg circle:not([stroke]){stroke:none}
 .mark svg{display:block}
 body{background:var(--bg);color:var(--ink);font-family:var(--fb);font-size:15px;margin:0;-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased}
@@ -641,5 +645,7 @@ if(S&&!S.set.mulaiBln){const m=S.trx.filter(t=>t.jenis==='masuk'&&t.sid).map(bln
 render();
 })();
 </script>
-<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+document.addEventListener('gesturestart',e=>e.preventDefault());document.addEventListener('gesturechange',e=>e.preventDefault());
+let tAkhir=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-tAkhir<300&&!e.target.closest('input,textarea,select'))e.preventDefault();tAkhir=n},{passive:false});</script>
 </body></html>
